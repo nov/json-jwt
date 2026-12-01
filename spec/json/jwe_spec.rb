@@ -269,6 +269,24 @@ describe JSON::JWE do
         it_behaves_like :decryptable
         it_behaves_like :verify_cbc_authentication_tag
       end
+
+      context 'when crit header lists an unsupported extension' do
+        let(:enc) { :A128GCM }
+        let(:key_size) { 16 }
+        let(:jwe_string) do
+          _jwe_ = JSON::JWE.new plain_text
+          _jwe_.alg, _jwe_.enc = alg, enc
+          _jwe_.header[:crit] = ['urn:example:ext']
+          _jwe_.header[:'urn:example:ext'] = true
+          _jwe_.encrypt! key
+          _jwe_.to_s
+        end
+        it do
+          expect do
+            JSON::JWE.decode jwe_string, key
+          end.to raise_error JSON::JWE::DecryptionFailed
+        end
+      end
     end
 
     context 'when alg=A128KW' do
