@@ -19,6 +19,7 @@ module JSON
     end
 
     def verify!(public_key_or_secret, algorithms = nil)
+      raise VerificationFailed.new('Unsupported critical header') if header.include?(:crit)
       if alg&.to_sym == :none
         raise UnexpectedAlgorithm unless algorithms.blank? || Array(algorithms).include?(:none)
         raise UnexpectedAlgorithm if public_key_or_secret

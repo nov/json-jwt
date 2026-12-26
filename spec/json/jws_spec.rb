@@ -360,6 +360,21 @@ describe JSON::JWS do
         end.to raise_error JSON::JWS::UnexpectedAlgorithm
       end
     end
+
+    describe 'unsupported critical header' do
+      let(:alg) { :HS256 }
+      let(:private_key_or_secret) { shared_secret }
+      let(:public_key_or_secret) { shared_secret }
+      before do
+        jws.header[:crit] = ['urn:example:ext']
+        jws.header[:'urn:example:ext'] = true
+      end
+      it do
+        expect do
+          decoded
+        end.to raise_error JSON::JWS::VerificationFailed
+      end
+    end
   end
 
   describe '#to_json' do
