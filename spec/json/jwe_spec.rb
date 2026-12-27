@@ -303,4 +303,38 @@ describe JSON::JWE do
       end
     end
   end
+
+  describe 'decode with non-canonical base64url segments' do
+    let(:key) { SecureRandom.random_bytes 16 }
+    let(:encrypt) do
+      lambda do
+        jwe = JSON::JWE.new 'hello'
+        jwe.alg, jwe.enc = :dir, :A128GCM
+        jwe.encrypt!(key).to_s.split '.', JSON::JWE::NUM_OF_SEGMENTS
+      end
+    end
+
+    it 'accepts the canonical token, including the empty encrypted key of alg=dir' do
+      parts = encrypt.call
+      parts[1].should == ''
+      JSON::JWT.decode(parts.join('.'), key).plain_text.should == 'hello'
+    end
+
+    it 'rejects a segment with trailing padding' do
+      parts = encrypt.call
+      # A 16 byte tag is 22 base64url characters, which padding would extend by "=="
+      parts[4] += '=='
+      expect do
+        JSON::JWT.decode parts.join('.'), key
+      end.to raise_error JSON::JWE::DecryptionFailed
+    end
+
+    it 'rejects segments that use the standard base64 alphabet' do
+      # The iv, ciphertext and tag are random, so encrypt until one of them contains "-" or "_"
+      parts = encrypt.call until parts&.any? { |part| part =~ /[-_]/ }
+      expect do
+        JSON::JWT.decode parts.map { |part| part.tr('-_', '+/') }.join('.'), key
+      end.to raise_error JSON::JWE::DecryptionFailed
+    end
+  end
 end

@@ -56,6 +56,18 @@ module JSON
         end
       end
 
+      # Decodes one segment of a compact serialization.
+      #
+      # Base64.urlsafe_decode64 also accepts "=" padding and the standard "+" and "/"
+      # characters, so the same token could be written in several ways. Only the unpadded
+      # base64url alphabet is valid here (RFC 7515 section 2).
+      def decode_base64url_segment(segment)
+        unless /\A[A-Za-z0-9_-]*\z/.match?(segment)
+          raise ArgumentError, 'invalid base64url segment'
+        end
+        Base64.urlsafe_decode64 segment
+      end
+
       def decode(input, key_or_secret = nil, algorithms = nil, encryption_methods = nil, allow_blank_payload = false)
         if input.is_a? Hash
           decode_json_serialized input, key_or_secret, algorithms, encryption_methods, allow_blank_payload
