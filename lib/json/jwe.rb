@@ -1,6 +1,7 @@
 require 'securerandom'
 require 'bindata'
 require 'aes_key_wrap'
+require 'zlib'
 
 module JSON
   class JWE
@@ -9,6 +10,11 @@ module JSON
     class UnexpectedAlgorithm < JWT::UnexpectedAlgorithm; end
 
     NUM_OF_SEGMENTS = 5
+
+    class << self
+      attr_accessor :max_decompressed_size
+    end
+    self.max_decompressed_size = 10 * 1024 * 1024
 
     include JOSE
 
@@ -60,7 +66,22 @@ module JSON
 
       begin
         self.plain_text = cipher.update(cipher_text) + cipher.final
-      rescue OpenSSL::OpenSSLError
+        if zip == 'DEF'
+          inflater = Zlib::Inflate.new(-Zlib::MAX_WBITS)
+          begin
+            inflated = +''
+            append_chunk = proc do |chunk|
+              raise DecryptionFailed.new('Decompressed plaintext exceeds limit') if chunk.bytesize > self.class.max_decompressed_size - inflated.bytesize
+              inflated << chunk
+            end
+            inflater.inflate(plain_text, &append_chunk)
+            inflater.finish(&append_chunk)
+            self.plain_text = inflated
+          ensure
+            inflater.close
+          end
+        end
+      rescue OpenSSL::OpenSSLError, Zlib::Error
         # Ensure that the same error is raised for invalid PKCS7 padding
         # as for invalid signatures. This prevents padding-oracle attacks.
         raise DecryptionFailed
