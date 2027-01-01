@@ -221,7 +221,7 @@ module JSON
 
     def decrypt_content_encryption_key
       fake_content_encryption_key = generate_content_encryption_key # NOTE: do this always not to make timing difference
-      case alg&.to_sym
+      content_encryption_key = case alg&.to_sym
       when :RSA1_5
         private_key_or_secret.private_decrypt jwe_encrypted_key
       when :'RSA-OAEP'
@@ -239,6 +239,14 @@ module JSON
       else
         raise UnexpectedAlgorithm.new('Unknown Encryption Algorithm')
       end
+
+      # RFC 7516 section 11.5: format, padding and length errors of the encrypted key must look alike.
+      # A block with valid padding around a key of another length gets the random key too.
+      if [:RSA1_5, :'RSA-OAEP'].include?(alg&.to_sym) && content_encryption_key.bytesize != fake_content_encryption_key&.bytesize
+        return fake_content_encryption_key
+      end
+
+      content_encryption_key
     rescue OpenSSL::PKey::PKeyError
       fake_content_encryption_key
     end
