@@ -93,6 +93,57 @@ describe JSON::JWS do
     end
   end
 
+  describe 'decode with non-canonical base64url segments' do
+    # Key and tokens come from https://github.com/nov/json-jwt/issues/129
+    let(:jwk) do
+      JSON::JWK.new(
+        kty: 'EC',
+        crv: 'P-256',
+        x: 'b9Sw0PZw8rGPrpjRb0sjK1aZjNurjPeeKGifWIMh2m0',
+        y: 'NMSXejh09vzsrfkwM5SW0znQo72KfJuwXgBBo3ktQ9c'
+      )
+    end
+    let(:header) { 'eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9' }
+    let(:payload) { 'eyJuYW1lIjoiSm9obn5-fn5-fn5-fn5-fiJ9' }
+    let(:signature) { 'DuhRJ5gLzWzlRkvi1GYLCxbZMLhnh1kTEACU4Xpcy6jv9O_CNSTUHeVX8avDslUU1z5faLdgusbYaqsSgkGRVw' }
+    let(:token) { [header, payload, signature].join '.' }
+
+    it 'accepts the canonical token' do
+      JSON::JWT.decode(token, jwk)[:name].should == 'John' + '~' * 12
+    end
+
+    it 'accepts a different valid signature of the same message' do
+      other_signature = 'DuhRJ5gLzWzlRkvi1GYLCxbZMLhnh1kTEACU4Xpcy6gQCxA8ytsr4xqoDlQ8Tarq5aibRO-2474bTx-weiGT-g'
+      expect do
+        JSON::JWT.decode [header, payload, other_signature].join('.'), jwk
+      end.not_to raise_error
+    end
+
+    it 'rejects a signature with trailing padding' do
+      expect do
+        JSON::JWT.decode "#{token}==", jwk
+      end.to raise_error JSON::JWT::InvalidFormat
+    end
+
+    it 'rejects a signature that uses the standard base64 alphabet' do
+      expect do
+        JSON::JWT.decode token.sub('O_C', 'O/C'), jwk
+      end.to raise_error JSON::JWT::InvalidFormat
+    end
+
+    it 'rejects a header or payload that uses the standard base64 alphabet' do
+      expect do
+        JSON::JWT.decode [header, payload.tr('-', '+'), signature].join('.'), jwk
+      end.to raise_error JSON::JWT::InvalidFormat
+    end
+
+    it 'still accepts an empty signature for alg=none' do
+      none = JSON::JWT.new(iss: 'joe').to_s
+      none.should end_with '.'
+      JSON::JWT.decode(none, :skip_verification)[:iss].should == 'joe'
+    end
+  end
+
   describe '#sign!' do
     shared_examples_for :generate_expected_signature do
       it do

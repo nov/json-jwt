@@ -277,7 +277,7 @@ module JSON
         jwe = new
         _header_json_, jwe.jwe_encrypted_key, jwe.iv, jwe.cipher_text, jwe.authentication_tag = input.split('.', NUM_OF_SEGMENTS).collect do |segment|
           begin
-            Base64.urlsafe_decode64 segment
+            decode_base64url_segment segment
           rescue ArgumentError
             raise DecryptionFailed
           end

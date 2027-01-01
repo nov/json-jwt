@@ -180,7 +180,7 @@ module JSON
           raise InvalidFormat.new("Invalid JWS Format. JWS should include #{NUM_OF_SEGMENTS} segments.")
         end
         header, claims, signature = input.split('.', NUM_OF_SEGMENTS).collect do |segment|
-          Base64.urlsafe_decode64 segment.to_s
+          decode_base64url_segment segment.to_s
         end
         header = JSON.parse(header).with_indifferent_access
         if allow_blank_payload && claims == ''
