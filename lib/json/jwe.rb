@@ -42,6 +42,7 @@ module JSON
     def decrypt!(private_key_or_secret, algorithms = nil, encryption_methods = nil)
       raise UnexpectedAlgorithm.new('Unexpected alg header') unless algorithms.blank? || Array(algorithms).include?(alg)
       raise UnexpectedAlgorithm.new('Unexpected enc header') unless encryption_methods.blank? || Array(encryption_methods).include?(enc)
+      raise DecryptionFailed.new('Unsupported critical header') if header.include?(:crit)
       self.private_key_or_secret = with_jwk_support private_key_or_secret
       self.content_encryption_key = decrypt_content_encryption_key
       self.mac_key, self.encryption_key = derive_encryption_and_mac_keys
